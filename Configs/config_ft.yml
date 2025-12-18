@@ -1,25 +1,25 @@
-log_dir: "Models/LJSpeech"
+log_dir: "Models/LJSpeech/ver5"
 save_freq: 5
 log_interval: 10
 device: "cuda"
-epochs: 50 # number of finetuning epoch (1 hour of data)
-batch_size: 8
-max_len: 400 # maximum number of frames
-pretrained_model: "Models/LibriTTS/epochs_2nd_00020.pth"
+epochs: 100 # number of finetuning epoch (1 hour of data)
+batch_size: 2
+max_len: 185 # maximum number of frames
+pretrained_model: "/u01/colombo/hungnt/hieuld/tts/StyleTTS2-lite/Extend/New_Weights/full_layer_final.pth"
 second_stage_load_pretrained: true # set to true if the pre-trained model is for 2nd stage
 load_only_params: true # set to true if do not want to load epoch numbers and optimizer parameters
 
 F0_path: "Utils/JDC/bst.t7"
 ASR_config: "Utils/ASR/config.yml"
-ASR_path: "Utils/ASR/epoch_00080.pth"
+ASR_path: "Utils/ASR/epoch_00080_191_full.pth"
 PLBERT_dir: 'Utils/PLBERT/'
 
 data_params:
-  train_data: "Data/train_list.txt"
-  val_data: "Data/val_list.txt"
-  root_path: "/local/LJSpeech-1.1/wavs"
-  OOD_data: "Data/OOD_texts.txt"
-  min_length: 50 # sample until texts with this size are obtained for OOD texts
+  train_data: "/home/general/TTS/train_model/data/train.txt"
+  val_data: "/home/general/TTS/train_model/data/val.txt"
+  root_path: "/home/general/TTS/train_model/data/wavs"
+  OOD_data: "/u01/colombo/hungnt/hieuld/tts/StyleTTS2/Configs/OOD_texts_vi.txt"
+  min_length: 10 # sample until texts with this size are obtained for OOD texts
 
 preprocess_params:
   sr: 24000
@@ -29,7 +29,7 @@ preprocess_params:
     hop_length: 300
 
 model_params:
-  multispeaker: true
+  multispeaker: false
 
   dim_in: 64 
   hidden_dim: 512
@@ -37,7 +37,7 @@ model_params:
   n_layer: 3
   n_mels: 80
 
-  n_token: 178 # number of phoneme tokens
+  n_token: 191 # number of phoneme tokens
   max_dur: 50 # maximum duration of a single phoneme
   style_dim: 128 # style vector size
   
@@ -92,8 +92,10 @@ loss_params:
     lambda_sty: 1. # style reconstruction loss
     lambda_diff: 1. # score matching loss
     
-    diff_epoch: 10 # style diffusion starting epoch
-    joint_epoch: 30 # joint training starting epoch
+    # diff_epoch: 10 # style diffusion starting epoch
+    diff_epoch: 2
+    # joint_epoch: 30 # joint training starting epoch
+    joint_epoch: 2
 
 optimizer_params:
   lr: 0.0001 # general learning rate
@@ -101,10 +103,13 @@ optimizer_params:
   ft_lr: 0.0001 # learning rate for acoustic modules
   
 slmadv_params:
-  min_len: 400 # minimum length of samples
-  max_len: 500 # maximum length of samples
+  # min_len: 400 # minimum length of samples
+  min_len: 75
+  # max_len: 500 # maximum length of samples
+  max_len: 150 # maximum length of samples
   batch_percentage: 0.5 # to prevent out of memory, only use half of the original batch size
-  iter: 10 # update the discriminator every this iterations of generator update
+  # iter: 10 # update the discriminator every this iterations of generator update
+  iter: 10
   thresh: 5 # gradient norm above which the gradient is scaled
   scale: 0.01 # gradient scaling factor for predictors from SLM discriminators
   sig: 1.5 # sigma for differentiable duration modeling

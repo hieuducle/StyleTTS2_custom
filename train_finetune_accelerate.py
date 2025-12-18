@@ -1,3 +1,18 @@
+# ===== FORCE RELOAD MODULES =====
+import sys
+import os
+
+# Clear module cache
+if 'meldataset' in sys.modules:
+    del sys.modules['meldataset']
+
+# Prevent bytecode cache
+sys.dont_write_bytecode = True
+import setproctitle
+setproctitle.setproctitle("StyletTTS2")
+# Force reimport
+import importlib
+# ===== END FORCE RELOAD =====
 # load packages
 import random
 import yaml
@@ -91,7 +106,7 @@ def main(config_path):
     
     optimizer_params = Munch(config['optimizer_params'])
     
-    train_list, val_list = get_data_path_list(train_path, val_path)
+    train_list, val_list = get_data_path_list(train_path, val_path) 
     device = accelerator.device
 
     train_dataloader = build_dataloader(train_list,
@@ -112,6 +127,39 @@ def main(config_path):
                                       num_workers=0,
                                       device=device,
                                       dataset_config={})
+    print("\n" + "=" * 60)
+    print("🔍 DATALOADER DEBUG")
+    print("=" * 60)
+    print(f"Train list length: {len(train_list)}")
+    print(f"Val list length: {len(val_list)}")
+    print(f"Train dataloader batches: {len(train_dataloader)}")
+    print(f"Val dataloader batches: {len(val_dataloader)}")
+    print(f"Batch size: {batch_size}")
+
+    if len(train_dataloader) == 0:
+        print(f"\n❌ CRITICAL: Train dataloader is EMPTY!")
+        print(f"Train path: {train_path}")
+        print(f"Root path: {root_path}")
+        print(f"OOD data: {OOD_data}")
+        print(f"Min length: {min_length}")
+
+        # Check files
+        import os
+        print(f"\nFile exists?")
+        print(f"  Train: {os.path.exists(train_path)} - {train_path}")
+        print(f"  Val: {os.path.exists(val_path)} - {val_path}")
+        print(f"  OOD: {os.path.exists(OOD_data)} - {OOD_data}")
+
+        # Check train_list content
+        if train_list:
+            print(f"\nTrain list has {len(train_list)} items")
+            print(f"First item: {train_list[0]}")
+        else:
+            print(f"\n❌ train_list is EMPTY after get_data_path_list()")
+
+        exit(1)
+
+    print("=" * 60 + "\n")
     
     # load pretrained ASR model
     ASR_config = config.get('ASR_config', False)
@@ -680,16 +728,29 @@ def main(config_path):
                 except:
                     continue
 
+        # print('Epochs:', epoch + 1)
+        # logger.info('Validation loss: %.3f, Dur loss: %.3f, F0 loss: %.3f' % (loss_test / iters_test, loss_align / iters_test, loss_f / iters_test) + '\n\n\n')
+        # print('\n\n\n')
+
         print('Epochs:', epoch + 1)
-        logger.info('Validation loss: %.3f, Dur loss: %.3f, F0 loss: %.3f' % (loss_test / iters_test, loss_align / iters_test, loss_f / iters_test) + '\n\n\n')
+        if iters_test > 0:
+            logger.info('Validation loss: %.3f, Dur loss: %.3f, F0 loss: %.3f' % (loss_test / iters_test, loss_align / iters_test, loss_f / iters_test) + '\n\n\n')
+        else:
+            logger.info('Validation: No valid batches (all skipped due to errors)\n\n\n')
         print('\n\n\n')
-        writer.add_scalar('eval/mel_loss', loss_test / iters_test, epoch + 1)
-        writer.add_scalar('eval/dur_loss', loss_test / iters_test, epoch + 1)
-        writer.add_scalar('eval/F0_loss', loss_f / iters_test, epoch + 1)
+
+        if iters_test > 0:
+            writer.add_scalar('eval/mel_loss', loss_test / iters_test, epoch + 1)
+            writer.add_scalar('eval/dur_loss', loss_test / iters_test, epoch + 1)
+            writer.add_scalar('eval/F0_loss', loss_f / iters_test, epoch + 1)
+
+        # writer.add_scalar('eval/mel_loss', loss_test / iters_test, epoch + 1)
+        # writer.add_scalar('eval/dur_loss', loss_test / iters_test, epoch + 1)
+        # writer.add_scalar('eval/F0_loss', loss_f / iters_test, epoch + 1)
         
         
         if (epoch + 1) % save_freq == 0 :
-            if (loss_test / iters_test) < best_loss:
+            if iters_test > 0 and (loss_test / iters_test) < best_loss:
                 best_loss = loss_test / iters_test
             print('Saving..')
             state = {
